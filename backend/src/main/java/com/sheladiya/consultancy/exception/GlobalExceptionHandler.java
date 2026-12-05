@@ -1,6 +1,8 @@
 package com.sheladiya.consultancy.exception;
 
 import com.sheladiya.consultancy.dto.response.ApiResponse;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.BadCredentialsException;
@@ -15,6 +17,8 @@ import java.util.stream.Collectors;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
+
+    private static final Logger logger = LoggerFactory.getLogger(GlobalExceptionHandler.class);
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<ApiResponse<Map<String, String>>> handleValidationExceptions(MethodArgumentNotValidException ex) {
@@ -47,6 +51,7 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ApiResponse<Void>> handleGeneralException(Exception ex) {
+        logger.error("[GlobalExceptionHandler] Unhandled exception: {}", ex.getMessage(), ex);
         return new ResponseEntity<>(ApiResponse.error("An unexpected error occurred: " + ex.getMessage()), 
                 HttpStatus.INTERNAL_SERVER_ERROR);
     }

@@ -34,6 +34,7 @@ export const Contact = ({ onOpenDisclaimer }) => {
 
   const [submitted, setSubmitted] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [slowNotice, setSlowNotice] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [submissionMode, setSubmissionMode] = useState('');
 
@@ -79,14 +80,19 @@ export const Contact = ({ onOpenDisclaimer }) => {
       return;
     }
 
+    let slowTimer;
     try {
       setSubmitting(true);
+      setSlowNotice(false);
+      slowTimer = setTimeout(() => setSlowNotice(true), 4000);
       const res = await submitContactInquiry(formData);
       setSubmissionMode(res.mode);
       setSubmitted(true);
     } catch (err) {
       setErrorMsg(err.message || 'Unable to submit inquiry. Please review the highlighted fields.');
     } finally {
+      clearTimeout(slowTimer);
+      setSlowNotice(false);
       setSubmitting(false);
     }
   };
@@ -450,7 +456,7 @@ export const Contact = ({ onOpenDisclaimer }) => {
                     className="w-full py-3.5 rounded-xl text-xs font-bold tracking-[0.14em] uppercase transition-all duration-300 shadow-gold-sm border border-gold-400 bg-gradient-to-r from-gold-500 via-gold-400 to-gold-600 text-navy-950 hover:shadow-gold-md hover:scale-[1.01] active:scale-[0.99] flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
                   >
                     {submitting ? (
-                      <span>Validating Details...</span>
+                      <span>{slowNotice ? 'Waking Chambers Server (Please Wait)...' : 'Transmitting Inquiry...'}</span>
                     ) : (
                       <>
                         <Send className="w-3.5 h-3.5" />
@@ -458,6 +464,12 @@ export const Contact = ({ onOpenDisclaimer }) => {
                       </>
                     )}
                   </button>
+
+                  {slowNotice && (
+                    <p className="text-[11px] text-gold-800 bg-gold-50 border border-gold-300 rounded-lg px-3 py-2 text-center">
+                      Connecting to the chambers registry server (initial cold start may take up to 30–60 seconds)...
+                    </p>
+                  )}
 
                   <p className="text-[10px] text-slate-500 text-center font-light">
                     BCI Rule 36 compliant. No unsolicited commercial solicitation.

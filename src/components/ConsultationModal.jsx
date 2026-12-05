@@ -27,6 +27,7 @@ export const ConsultationModal = ({ isOpen, onClose }) => {
   });
 
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [slowNotice, setSlowNotice] = useState(false);
   const [isDone, setIsDone] = useState(false);
   const [error, setError] = useState('');
   const [submissionMode, setSubmissionMode] = useState('');
@@ -86,8 +87,11 @@ export const ConsultationModal = ({ isOpen, onClose }) => {
       return;
     }
 
+    let slowTimer;
     try {
       setIsSubmitting(true);
+      setSlowNotice(false);
+      slowTimer = setTimeout(() => setSlowNotice(true), 4000);
       const res = await scheduleConsultationInquiry(formData);
       setSubmissionMode(res.mode);
       if (res.referenceNumber) {
@@ -99,6 +103,8 @@ export const ConsultationModal = ({ isOpen, onClose }) => {
     } catch (err) {
       setError(err.message || 'Unable to schedule consultation. Please check required fields.');
     } finally {
+      clearTimeout(slowTimer);
+      setSlowNotice(false);
       setIsSubmitting(false);
     }
   };
@@ -334,7 +340,7 @@ export const ConsultationModal = ({ isOpen, onClose }) => {
               className="w-full py-3 rounded-xl text-xs font-bold tracking-wider uppercase bg-gradient-to-r from-gold-500 via-gold-400 to-gold-600 text-navy-950 hover:shadow-gold-sm transition-all duration-300 flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
             >
               {isSubmitting ? (
-                <span>Validating Request...</span>
+                <span>{slowNotice ? 'Waking Chambers Server (Please Wait)...' : 'Transmitting Request...'}</span>
               ) : (
                 <>
                   <Send className="w-3.5 h-3.5" />
@@ -342,6 +348,12 @@ export const ConsultationModal = ({ isOpen, onClose }) => {
                 </>
               )}
             </button>
+
+            {slowNotice && (
+              <p className="text-[11px] text-gold-300 bg-navy-950 border border-gold-400/30 rounded-lg px-3 py-2 text-center">
+                Connecting to the chambers registry server (initial cold start may take up to 30–60 seconds)...
+              </p>
+            )}
 
             <p className="text-[10px] text-slate-500 text-center font-light">
               BCI Rule 36 compliant. By formal appointment only.

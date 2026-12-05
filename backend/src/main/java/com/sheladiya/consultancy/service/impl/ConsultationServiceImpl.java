@@ -7,6 +7,8 @@ import com.sheladiya.consultancy.exception.ResourceNotFoundException;
 import com.sheladiya.consultancy.repository.ConsultationRepository;
 import com.sheladiya.consultancy.service.ConsultationService;
 import com.sheladiya.consultancy.service.EmailNotificationService;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -15,10 +17,13 @@ import org.springframework.transaction.annotation.Transactional;
 import java.security.SecureRandom;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.OffsetDateTime;
 import java.time.format.DateTimeFormatter;
 
 @Service
 public class ConsultationServiceImpl implements ConsultationService {
+
+    private static final Logger logger = LoggerFactory.getLogger(ConsultationServiceImpl.class);
 
     private final ConsultationRepository repository;
     private final EmailNotificationService emailNotificationService;
@@ -31,7 +36,6 @@ public class ConsultationServiceImpl implements ConsultationService {
     }
 
     @Override
-    @Transactional
     public ConsultationResponseDto bookConsultation(ConsultationRequestDto requestDto) {
         String referenceNumber = generateUniqueReference();
 
@@ -39,17 +43,21 @@ public class ConsultationServiceImpl implements ConsultationService {
         if (requestDto.getPreferredDate() != null && !requestDto.getPreferredDate().trim().isEmpty()) {
             try {
                 preferredDate = LocalDate.parse(requestDto.getPreferredDate().trim());
-            } catch (Exception ignored) {
-                // If invalid date format, leave null
+            } catch (Exception ex) {
+                logger.debug("[ConsultationService] Could not parse preferredDate '{}', leaving null.", requestDto.getPreferredDate());
             }
         }
 
         LocalDateTime submittedAt = LocalDateTime.now();
-        if (requestDto.getSubmittedAt() != null) {
+        if (requestDto.getSubmittedAt() != null && !requestDto.getSubmittedAt().isBlank()) {
             try {
-                submittedAt = LocalDateTime.parse(requestDto.getSubmittedAt(), DateTimeFormatter.ISO_DATE_TIME);
-            } catch (Exception ignored) {
-                // Keep default now()
+                submittedAt = OffsetDateTime.parse(requestDto.getSubmittedAt().trim(), DateTimeFormatter.ISO_DATE_TIME).toLocalDateTime();
+            } catch (Exception ex) {
+                try {
+                    submittedAt = LocalDateTime.parse(requestDto.getSubmittedAt().trim(), DateTimeFormatter.ISO_DATE_TIME);
+                } catch (Exception fallbackEx) {
+                    logger.debug("[ConsultationService] Could not parse client submittedAt '{}', using server timestamp.", requestDto.getSubmittedAt());
+                }
             }
         }
 
@@ -66,9 +74,11 @@ public class ConsultationServiceImpl implements ConsultationService {
                 submittedAt
         );
 
-        Consultation saved = repository.save(consultation);
+        Consultation saved = repository.saveAndFlush(consultation);
+        logger.info("[ConsultationService] Consultation #{} (Ref: {}) saved to DB for '{}' <{}>",
+                saved.getId(), saved.getReferenceNumber(), saved.getName(), saved.getEmail());
 
-        // Send real-time notification alert to business inbox
+        // Synchronously dispatch real-time email notification via Resend HTTP API after DB commit
         emailNotificationService.sendConsultationNotification(saved);
 
         return mapToDto(saved);

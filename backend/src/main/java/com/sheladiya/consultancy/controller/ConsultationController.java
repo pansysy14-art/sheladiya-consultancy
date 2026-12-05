@@ -5,6 +5,8 @@ import com.sheladiya.consultancy.dto.response.ApiResponse;
 import com.sheladiya.consultancy.dto.response.ConsultationResponseDto;
 import com.sheladiya.consultancy.service.ConsultationService;
 import jakarta.validation.Valid;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
@@ -23,6 +25,8 @@ import java.util.Map;
 @RequestMapping({"/api/v1", "/api", ""})
 public class ConsultationController {
 
+    private static final Logger logger = LoggerFactory.getLogger(ConsultationController.class);
+
     private final ConsultationService consultationService;
 
     public ConsultationController(ConsultationService consultationService) {
@@ -36,6 +40,8 @@ public class ConsultationController {
     @PostMapping({"/consultations", "/consultation"})
     public ResponseEntity<ApiResponse<ConsultationResponseDto>> bookConsultation(
             @Valid @RequestBody ConsultationRequestDto requestDto) {
+        logger.info("[ConsultationController] Consultation booking received from '{}' <{}> for service '{}'",
+                requestDto.getName(), requestDto.getEmail(), requestDto.getService());
         ConsultationResponseDto booked = consultationService.bookConsultation(requestDto);
         return new ResponseEntity<>(
                 ApiResponse.ok("Consultation scheduled successfully. Reference: " + booked.getReferenceNumber(), booked),

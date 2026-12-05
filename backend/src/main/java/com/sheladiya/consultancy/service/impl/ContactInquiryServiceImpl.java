@@ -7,16 +7,21 @@ import com.sheladiya.consultancy.exception.ResourceNotFoundException;
 import com.sheladiya.consultancy.repository.ContactInquiryRepository;
 import com.sheladiya.consultancy.service.ContactInquiryService;
 import com.sheladiya.consultancy.service.EmailNotificationService;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import java.time.OffsetDateTime;
 import java.time.format.DateTimeFormatter;
 
 @Service
 public class ContactInquiryServiceImpl implements ContactInquiryService {
+
+    private static final Logger logger = LoggerFactory.getLogger(ContactInquiryServiceImpl.class);
 
     private final ContactInquiryRepository repository;
     private final EmailNotificationService emailNotificationService;
@@ -28,14 +33,17 @@ public class ContactInquiryServiceImpl implements ContactInquiryService {
     }
 
     @Override
-    @Transactional
     public ContactResponseDto submitContactInquiry(ContactRequestDto requestDto) {
         LocalDateTime submittedAt = LocalDateTime.now();
-        if (requestDto.getSubmittedAt() != null) {
+        if (requestDto.getSubmittedAt() != null && !requestDto.getSubmittedAt().isBlank()) {
             try {
-                submittedAt = LocalDateTime.parse(requestDto.getSubmittedAt(), DateTimeFormatter.ISO_DATE_TIME);
-            } catch (Exception ignored) {
-                // Keep default now()
+                submittedAt = OffsetDateTime.parse(requestDto.getSubmittedAt().trim(), DateTimeFormatter.ISO_DATE_TIME).toLocalDateTime();
+            } catch (Exception ex) {
+                try {
+                    submittedAt = LocalDateTime.parse(requestDto.getSubmittedAt().trim(), DateTimeFormatter.ISO_DATE_TIME);
+                } catch (Exception fallbackEx) {
+                    logger.debug("[ContactInquiryService] Could not parse client submittedAt '{}', using server timestamp.", requestDto.getSubmittedAt());
+                }
             }
         }
 
@@ -49,9 +57,11 @@ public class ContactInquiryServiceImpl implements ContactInquiryService {
                 submittedAt
         );
 
-        ContactInquiry saved = repository.save(inquiry);
+        ContactInquiry saved = repository.saveAndFlush(inquiry);
+        logger.info("[ContactInquiryService] Inquiry #{} saved to DB for '{}' <{}>",
+                saved.getId(), saved.getFullName(), saved.getEmail());
 
-        // Send real-time notification alert to business inbox
+        // Synchronously dispatch real-time email notification via Resend HTTP API after DB commit
         emailNotificationService.sendContactInquiryNotification(saved);
 
         return mapToDto(saved);

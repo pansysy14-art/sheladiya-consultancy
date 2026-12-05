@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import Navbar from './components/Navbar';
 import Hero from './components/Hero';
 import About from './components/About';
@@ -11,10 +11,15 @@ import Contact from './components/Contact';
 import Footer from './components/Footer';
 import LegalDisclaimerModal from './components/LegalDisclaimerModal';
 import ConsultationModal from './components/ConsultationModal';
+import { wakeUpBackend } from './services/formService';
 
 export function App() {
   const [isDisclaimerOpen, setIsDisclaimerOpen] = useState(false);
   const [isConsultationOpen, setIsConsultationOpen] = useState(false);
+
+  useEffect(() => {
+    wakeUpBackend();
+  }, []);
 
   return (
     <div className="min-h-screen bg-navy-950 text-slate-100 flex flex-col font-sans selection:bg-gold-500 selection:text-navy-950">

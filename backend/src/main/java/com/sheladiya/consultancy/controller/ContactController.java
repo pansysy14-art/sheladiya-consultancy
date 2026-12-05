@@ -5,6 +5,8 @@ import com.sheladiya.consultancy.dto.response.ApiResponse;
 import com.sheladiya.consultancy.dto.response.ContactResponseDto;
 import com.sheladiya.consultancy.service.ContactInquiryService;
 import jakarta.validation.Valid;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
@@ -17,6 +19,8 @@ import java.util.Map;
 @RestController
 @RequestMapping({"/api/v1", "/api", ""})
 public class ContactController {
+
+    private static final Logger logger = LoggerFactory.getLogger(ContactController.class);
 
     private final ContactInquiryService contactService;
 
@@ -31,6 +35,8 @@ public class ContactController {
     @PostMapping({"/contact", "/contacts"})
     public ResponseEntity<ApiResponse<ContactResponseDto>> submitContact(
             @Valid @RequestBody ContactRequestDto requestDto) {
+        logger.info("[ContactController] Inquiry received from '{}' <{}> for practice area '{}'",
+                requestDto.getFullName(), requestDto.getEmail(), requestDto.getPracticeArea());
         ContactResponseDto savedInquiry = contactService.submitContactInquiry(requestDto);
         return new ResponseEntity<>(
                 ApiResponse.ok("Thank you. Your inquiry has been received. Our team will review and contact you shortly.", savedInquiry),
